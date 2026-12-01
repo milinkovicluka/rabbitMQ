@@ -1,14 +1,16 @@
 package routing
 
 const (
-	ExchangePerilDirect = "peril_direct"
-	ExchangePerilTopic  = "peril_topic"
+	ArmyMovesPrefix = "army_moves"
+
+	WarRecognitionsPrefix = "war"
+
+	PauseKey = "pause"
+
+	GameLogSlug = "game_logs"
 )
 
 const (
-	PauseKey = "pause"
+	ExchangePerilDirect = "peril_direct"
+	ExchangePerilTopic  = "peril_topic"
 )
-
-type PlayingState struct {
-	IsPaused bool
-}
