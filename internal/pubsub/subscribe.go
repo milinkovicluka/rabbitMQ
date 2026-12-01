@@ -8,16 +8,25 @@ import (
 	amqp "github.com/rabbitmq/amqp091-go"
 )
 
+// AckType tells SubscribeJSON what to do with a message after the handler runs.
+type AckType int
+
+const (
+	Ack AckType = iota
+	NackRequeue
+	NackDiscard
+)
+
 // SubscribeJSON makes sure the queue exists and is bound, then consumes
 // messages from it in the background. Each message body is decoded from
-// JSON into T and passed to handler, then acknowledged.
+// JSON into T and passed to handler, which decides how it is acknowledged.
 func SubscribeJSON[T any](
 	conn *amqp.Connection,
 	exchange,
 	queueName,
 	key string,
 	queueType SimpleQueueType,
-	handler func(T),
+	handler func(T) AckType,
 ) error {
 	ch, queue, err := DeclareAndBind(conn, exchange, queueName, key, queueType)
 	if err != nil {
@@ -47,8 +56,17 @@ func SubscribeJSON[T any](
 				msg.Nack(false, false) // drop malformed messages
 				continue
 			}
-			handler(val)
-			msg.Ack(false)
+			switch handler(val) {
+			case Ack:
+				log.Println("Ack")
+				msg.Ack(false)
+			case NackRequeue:
+				log.Println("NackRequeue")
+				msg.Nack(false, true)
+			case NackDiscard:
+				log.Println("NackDiscard")
+				msg.Nack(false, false)
+			}
 		}
 	}()
 
