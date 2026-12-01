@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"log"
+	"strconv"
 
 	"github.com/milinkovicluka/rabbitMQ/internal/gamelogic"
 	"github.com/milinkovicluka/rabbitMQ/internal/pubsub"
@@ -103,7 +104,23 @@ func main() {
 		case "help":
 			gamelogic.PrintClientHelp()
 		case "spam":
-			fmt.Println("Spamming not allowed yet!")
+			if len(words) < 2 {
+				fmt.Println("usage: spam <n>")
+				continue
+			}
+			n, err := strconv.Atoi(words[1])
+			if err != nil || n < 1 {
+				fmt.Printf("error: %q is not a positive number\n", words[1])
+				continue
+			}
+			for i := 0; i < n; i++ {
+				msg := gamelogic.GetMaliciousLog()
+				if err := publishGameLog(publishCh, username, msg); err != nil {
+					fmt.Printf("could not publish spam log: %v\n", err)
+					break
+				}
+			}
+			fmt.Printf("Published %d malicious logs\n", n)
 		case "quit":
 			gamelogic.PrintQuit()
 			return
