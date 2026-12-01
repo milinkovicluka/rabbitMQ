@@ -3,8 +3,6 @@ package main
 import (
 	"fmt"
 	"log"
-	"os"
-	"os/signal"
 
 	"github.com/milinkovicluka/rabbitMQ/internal/gamelogic"
 	"github.com/milinkovicluka/rabbitMQ/internal/pubsub"
@@ -41,9 +39,37 @@ func main() {
 	defer ch.Close()
 	fmt.Printf("Queue %v declared and bound!\n", queue.Name)
 
-	// Wait for Ctrl+C
-	sigChan := make(chan os.Signal, 1)
-	signal.Notify(sigChan, os.Interrupt)
-	<-sigChan
-	fmt.Println("Shutting down Peril client...")
+	gs := gamelogic.NewGameState(username)
+
+	for {
+		words := gamelogic.GetInput()
+		if len(words) == 0 {
+			continue
+		}
+
+		switch words[0] {
+		case "spawn":
+			if err := gs.CommandSpawn(words); err != nil {
+				fmt.Println(err)
+			}
+		case "move":
+			move, err := gs.CommandMove(words)
+			if err != nil {
+				fmt.Println(err)
+				continue
+			}
+			fmt.Printf("Moved %d unit(s) to %s\n", len(move.Units), move.ToLocation)
+		case "status":
+			gs.CommandStatus()
+		case "help":
+			gamelogic.PrintClientHelp()
+		case "spam":
+			fmt.Println("Spamming not allowed yet!")
+		case "quit":
+			gamelogic.PrintQuit()
+			return
+		default:
+			fmt.Println("Unknown command. Type 'help' to see the list of commands.")
+		}
+	}
 }
