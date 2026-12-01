@@ -3,15 +3,15 @@ package main
 import (
 	"fmt"
 	"log"
-	"os"
-	"os/signal"
 
+	"github.com/milinkovicluka/rabbitMQ/internal/gamelogic"
 	"github.com/milinkovicluka/rabbitMQ/internal/pubsub"
 	"github.com/milinkovicluka/rabbitMQ/internal/routing"
 	amqp "github.com/rabbitmq/amqp091-go"
 )
 
 func main() {
+	fmt.Println("Starting Peril server...")
 	const connStr = "amqp://guest:guest@localhost:5672/"
 
 	conn, err := amqp.Dial(connStr)
@@ -27,17 +27,35 @@ func main() {
 	}
 	defer ch.Close()
 
-	err = pubsub.PublishJSON(ch, routing.ExchangePerilDirect, routing.PauseKey, routing.PlayingState{
-		IsPaused: true,
+	gamelogic.PrintServerHelp()
+
+	for {
+		words := gamelogic.GetInput()
+		if len(words) == 0 {
+			continue
+		}
+
+		switch words[0] {
+		case "pause":
+			fmt.Println("Sending pause message...")
+			publishPlayingState(ch, true)
+		case "resume":
+			fmt.Println("Sending resume message...")
+			publishPlayingState(ch, false)
+		case "quit":
+			fmt.Println("Exiting...")
+			return
+		default:
+			fmt.Println("I don't understand that command.")
+		}
+	}
+}
+
+func publishPlayingState(ch *amqp.Channel, isPaused bool) {
+	err := pubsub.PublishJSON(ch, routing.ExchangePerilDirect, routing.PauseKey, routing.PlayingState{
+		IsPaused: isPaused,
 	})
 	if err != nil {
-		log.Printf("could not publish pause message: %v", err)
+		log.Printf("could not publish playing state: %v", err)
 	}
-	fmt.Println("Pause message sent!")
-
-	// Wait for Ctrl+C
-	sigChan := make(chan os.Signal, 1)
-	signal.Notify(sigChan, os.Interrupt)
-	<-sigChan
-	fmt.Println("Shutting down Peril server...")
 }
