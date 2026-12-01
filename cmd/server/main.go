@@ -27,6 +27,18 @@ func main() {
 	}
 	defer ch.Close()
 
+	logsCh, _, err := pubsub.DeclareAndBind(
+		conn,
+		routing.ExchangePerilTopic,
+		routing.GameLogSlug,
+		routing.GameLogSlug+".*",
+		pubsub.SimpleQueueDurable,
+	)
+	if err != nil {
+		log.Fatalf("could not declare and bind game logs queue: %v", err)
+	}
+	defer logsCh.Close()
+
 	gamelogic.PrintServerHelp()
 
 	for {
