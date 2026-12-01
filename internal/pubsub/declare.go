@@ -14,6 +14,9 @@ const (
 	SimpleQueueTransient
 )
 
+// DeadLetterExchange receives messages that consumers reject (NackDiscard).
+const DeadLetterExchange = "peril_dlx"
+
 // DeclareAndBind opens a channel, declares a queue, and binds it to the
 // exchange with the given routing key.
 func DeclareAndBind(
@@ -34,7 +37,9 @@ func DeclareAndBind(
 		queueType == SimpleQueueTransient, // autoDelete
 		queueType == SimpleQueueTransient, // exclusive
 		false,                             // noWait
-		nil,                               // args
+		amqp.Table{
+			"x-dead-letter-exchange": DeadLetterExchange,
+		},
 	)
 	if err != nil {
 		ch.Close()
