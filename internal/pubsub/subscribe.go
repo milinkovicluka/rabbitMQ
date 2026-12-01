@@ -68,6 +68,12 @@ func subscribe[T any](
 		return err
 	}
 
+	// Only hold 10 unacked messages at a time so other consumers get a share.
+	if err := ch.Qos(10, 0, false); err != nil {
+		ch.Close()
+		return fmt.Errorf("could not set prefetch count: %w", err)
+	}
+
 	deliveries, err := ch.Consume(
 		queue.Name,
 		"",    // consumer name (auto-generated)
