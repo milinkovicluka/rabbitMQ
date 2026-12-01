@@ -40,6 +40,24 @@ func main() {
 		log.Fatalf("could not subscribe to pause: %v", err)
 	}
 
+	err = pubsub.SubscribeJSON(
+		conn,
+		routing.ExchangePerilTopic,
+		routing.ArmyMovesPrefix+"."+username,
+		routing.ArmyMovesPrefix+".*",
+		pubsub.SimpleQueueTransient,
+		handlerMove(gs),
+	)
+	if err != nil {
+		log.Fatalf("could not subscribe to army moves: %v", err)
+	}
+
+	publishCh, err := conn.Channel()
+	if err != nil {
+		log.Fatalf("could not create channel: %v", err)
+	}
+	defer publishCh.Close()
+
 	for {
 		words := gamelogic.GetInput()
 		if len(words) == 0 {
@@ -57,7 +75,17 @@ func main() {
 				fmt.Println(err)
 				continue
 			}
-			fmt.Printf("Moved %d unit(s) to %s\n", len(move.Units), move.ToLocation)
+			err = pubsub.PublishJSON(
+				publishCh,
+				routing.ExchangePerilTopic,
+				routing.ArmyMovesPrefix+"."+username,
+				move,
+			)
+			if err != nil {
+				fmt.Printf("could not publish move: %v\n", err)
+				continue
+			}
+			fmt.Printf("Moved %d unit(s) to %s, move published successfully!\n", len(move.Units), move.ToLocation)
 		case "status":
 			gs.CommandStatus()
 		case "help":
