@@ -27,17 +27,17 @@ func main() {
 	}
 	defer ch.Close()
 
-	logsCh, _, err := pubsub.DeclareAndBind(
+	err = pubsub.SubscribeGob(
 		conn,
 		routing.ExchangePerilTopic,
 		routing.GameLogSlug,
 		routing.GameLogSlug+".*",
 		pubsub.SimpleQueueDurable,
+		handlerLogs(),
 	)
 	if err != nil {
-		log.Fatalf("could not declare and bind game logs queue: %v", err)
+		log.Fatalf("could not subscribe to game logs: %v", err)
 	}
-	defer logsCh.Close()
 
 	gamelogic.PrintServerHelp()
 

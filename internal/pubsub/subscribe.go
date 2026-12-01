@@ -1,6 +1,8 @@
 package pubsub
 
 import (
+	"bytes"
+	"encoding/gob"
 	"encoding/json"
 	"fmt"
 	"log"
@@ -28,6 +30,39 @@ func SubscribeJSON[T any](
 	queueType SimpleQueueType,
 	handler func(T) AckType,
 ) error {
+	return subscribe(conn, exchange, queueName, key, queueType, handler, func(data []byte) (T, error) {
+		var val T
+		err := json.Unmarshal(data, &val)
+		return val, err
+	})
+}
+
+// SubscribeGob is like SubscribeJSON, but decodes message bodies with
+// encoding/gob.
+func SubscribeGob[T any](
+	conn *amqp.Connection,
+	exchange,
+	queueName,
+	key string,
+	queueType SimpleQueueType,
+	handler func(T) AckType,
+) error {
+	return subscribe(conn, exchange, queueName, key, queueType, handler, func(data []byte) (T, error) {
+		var val T
+		err := gob.NewDecoder(bytes.NewReader(data)).Decode(&val)
+		return val, err
+	})
+}
+
+func subscribe[T any](
+	conn *amqp.Connection,
+	exchange,
+	queueName,
+	key string,
+	queueType SimpleQueueType,
+	handler func(T) AckType,
+	unmarshaller func([]byte) (T, error),
+) error {
 	ch, queue, err := DeclareAndBind(conn, exchange, queueName, key, queueType)
 	if err != nil {
 		return err
@@ -50,8 +85,8 @@ func SubscribeJSON[T any](
 	go func() {
 		defer ch.Close()
 		for msg := range deliveries {
-			var val T
-			if err := json.Unmarshal(msg.Body, &val); err != nil {
+			val, err := unmarshaller(msg.Body)
+			if err != nil {
 				log.Printf("could not unmarshal message: %v", err)
 				msg.Nack(false, false) // drop malformed messages
 				continue
