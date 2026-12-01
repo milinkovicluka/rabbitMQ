@@ -35,8 +35,9 @@ func handlerMove(gs *gamelogic.GameState, ch *amqp.Channel) func(gamelogic.ArmyM
 			)
 			if err != nil {
 				fmt.Printf("could not publish war declaration: %v\n", err)
+				return pubsub.NackRequeue
 			}
-			return pubsub.NackRequeue
+			return pubsub.Ack
 		default: // MoveOutcomeSamePlayer and anything else
 			return pubsub.NackDiscard
 		}
