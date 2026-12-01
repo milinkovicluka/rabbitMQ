@@ -43,6 +43,12 @@ func main() {
 
 	for {
 		words := gamelogic.GetInput()
+		if words == nil {
+			// stdin was closed (e.g. started in the background by
+			// multiserver.sh): keep consuming messages until interrupted.
+			fmt.Println("No input available; running until interrupted.")
+			select {}
+		}
 		if len(words) == 0 {
 			continue
 		}
